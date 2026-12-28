@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>全国心霊スポット地図</title>
+<meta name="description" content="訪れた心霊スポットを日本地図の上に点で並べたページ。点を押すと場所の名前と、その場所の動画へのリンクが大きなボタンで出る。名前や都道府県で検索でき、橋・トンネル・廃墟などの種類で絞り込める。上には、心霊スポットかどうかは動画を見て判断してほしいという案内が横に流れる。海と陸を色で分けた軽い白地図を下地にした、スマホで使える動画つきの探訪マップ。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* 海は青、陸は明るい苔色。枠まわりだけ暗くする */
+:root{color-scheme:dark;--sea:#10151a;--land:#27302f;--line:#4a5654;--ink:#f1ede4;--dim:#b3b8b1;--panel:#1a2125;--lamp:#ffcf5c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 8px;background:var(--panel)}
+h1{margin:0 0 8px;font-size:clamp(15px,4.3vw,19px);white-space:nowrap;line-height:1.3;font-weight:700}
+#q{width:100%;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--sea);font-size:16px}
+#q{caret-color:var(--lamp)}
+#q:focus{outline:2px solid var(--lamp);outline-offset:0;border-color:transparent}
+#q::placeholder{color:var(--dim)}
+#cats{display:flex;gap:6px;overflow-x:auto;margin:8px -16px 0;padding:0 16px 2px;scrollbar-width:none}
+#cats button{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:22px;background:none;font-size:14px;display:flex;align-items:center;gap:7px}
+#cats i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+#cats button[aria-pressed=true]{background:var(--ink);color:#14191c;border-color:var(--ink)}
+#say{display:block;width:calc(100% + 32px);margin:8px -16px -8px;padding:3px 0;border:0;border-top:1px solid var(--line);background:var(--sea);color:var(--lamp);font-size:10px;line-height:1.5;text-align:left;overflow:hidden;white-space:nowrap}
+#say span{display:inline-block;padding-right:5em;animation:run 11s linear infinite!important} /* 動きを減らす設定でも流す(持ち主の希望)。押すと止まる */
+#say b{color:#ff4b4b;font-weight:700}
+#say.stop span{animation-play-state:paused!important}
+@keyframes run{to{transform:translateX(-100%)}}
+</style>
+<header><h1>ガマグチヨタカの会 全国心霊スポット地図</h1>
+<input id="q" type="search" placeholder="場所の名前・都道府県・市町村で探す" aria-label="場所を探す" autocomplete="off">
+<div id="cats" role="group" aria-label="種類で絞り込む"></div>
+<button id="say" type="button" title="押すと止まります"><span>ネット上で心霊スポットと噂されている場所を、実際に訪れて撮影した動画です。本当に心霊スポットだと思うかどうかは、<b>動画を見て、あなたが判断してください。</b></span><span aria-hidden="true">ネット上で心霊スポットと噂されている場所を、実際に訪れて撮影した動画です。本当に心霊スポットだと思うかどうかは、<b>動画を見て、あなたが判断してください。</b></span></button></header>
+<style>
+main{flex:1;position:relative;overflow:hidden}
+#map{position:absolute;inset:0;background:#17405f;font:inherit}
+.leaflet-bar a,.leaflet-bar a:hover{width:44px!important;height:44px!important;line-height:44px!important;background:var(--panel);color:var(--ink);border-color:var(--line)}
+.leaflet-control-attribution{background:rgba(16,21,26,.8)!important;color:var(--dim);font-size:11px;white-space:nowrap}
+.leaflet-control-attribution a{color:var(--dim)}
+.nm{background:none;border:0;box-shadow:none;color:var(--ink);font-size:13px;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 5px #000;padding:0}
+.nm::before{display:none}
+.pf{color:#8f9a95;font-weight:500}
+#wait{position:absolute;inset:0;z-index:900;display:grid;place-items:center;background:var(--sea);color:var(--dim)}
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:1000;max-height:min(62%,460px);overflow-y:auto;background:var(--panel);border-radius:14px 14px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom,0px) + 16px);box-shadow:0 -6px 24px rgba(0,0,0,.5)}
+#sheet[hidden]{display:none}
+#sheet h2{margin:0;font-size:21px;line-height:1.35;padding-right:52px}
+#sheet p{margin:4px 0 0;color:var(--dim);font-size:14px}
+#sheet p.d{margin:10px 0 2px;color:inherit;font-size:16px;line-height:1.5}
+#sheet p.d b{color:#f0c94a;font-weight:600}
+#sheet p.d small{display:block;color:var(--dim);font-size:12px}
+#x{position:sticky;float:right;top:0;width:44px;height:44px;margin:-6px -8px 0 8px;border:0;border-radius:50%;background:var(--sea);font-size:22px;line-height:1;z-index:1}
+.v{display:flex;align-items:center;gap:12px;min-height:56px;margin-top:10px;padding:8px 14px;border-radius:10px;background:#d62f2f;color:#fff;text-decoration:none;font-weight:700}
+.v svg{flex:none;width:26px;height:26px}
+.v small{display:block;font-weight:500;font-size:13px}
+.g{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;font-size:15px}
+.g.s{min-height:44px;margin-top:4px;border:0;color:var(--dim);font-size:14px;text-decoration:underline}
+.r{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}
+.r i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
+.r small{display:block;color:var(--dim);font-size:13px;line-height:1.4}
+@media(min-width:760px){#sheet{left:16px;right:auto;bottom:16px;width:380px;border-radius:14px;max-height:calc(100% - 32px)}}
+</style>
+<main><div id="map"></div><div id="wait" role="status">地図を読み込んでいます…</div><section id="sheet" aria-live="polite" hidden></section></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>{
+const C={'峠・トンネル・道':'#b77be0','神社・寺・慰霊':'#ff9d3c','水辺':'#4db5f5','公園':'#86c95c','山・その他':'#c3c8c6','橋':'#3fd0bd','廃墟':'#ff6b62','城跡・史跡':'#c99a82'};
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#fff"/><path d="M9.5 7v10l8-5z" fill="#d62f2f"/></svg>';
+let S=[],shown=[],on='',back=null,ring=null;
+const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:4,maxZoom:15,zoomSnap:.5,maxBounds:[[20,118],[50,158]]});
+L.control.zoom({position:'topright',zoomInTitle:'拡大',zoomOutTitle:'縮小'}).addTo(map);
+map.attributionControl.setPrefix('').addAttribution('国土数値情報（行政区域データ）を加工');
+map.fitBounds([[30.8,129.4],[45.6,145.8]]);
+const names=L.layerGroup().addTo(map),dots=L.canvas({padding:.3});
+const pin=()=>Math.max(3.5,Math.min(9,map.getZoom()-1.5));
+const sub=s=>esc(s[1]+s[2])+'・'+esc(s[3]);
+
+function sheet(h){$('sheet').innerHTML='<button id="x" aria-label="閉じる">×</button>'+h;$('sheet').hidden=false;$('sheet').scrollTop=0}
+function close(){$('sheet').hidden=true;back=null;if(ring){ring.remove();ring=null}}
+function rows(a,t,note){back=()=>rows(a,t,note);if(ring){ring.remove();ring=null}
+  sheet(`<h2>${esc(t)}</h2>${note?`<p>${esc(note)}</p>`:''}`+a.slice(0,60).map(s=>`<button class="r" data-i="${s.i}" style="--c:${C[s[3]]}"><i></i><span>${esc(s[0])}<small>${sub(s)}</small></span></button>`).join('')+(a.length>60?`<p>ほか${a.length-60}か所。地図を拡大するか、言葉を足すと絞れます。</p>`:''))}
+function show(s,fly){
+  const b=back;
+  sheet(`<h2>${esc(s[0])}</h2><p>${sub(s)}</p>${s[8]||s[9]?`<p class="d">${s[8]?`<b>語られる噂：</b>${esc(s[8])}`:''}${s[8]&&s[9]?'<br>':''}${s[9]?`<b>${s[9][0]=='伝'?'伝わる話':'どんな場所'}：</b>${esc(s[9].slice(2))}`:''}<small>※ネット上の噂で真実かは不明です</small></p>`:''}`+s[6].map(v=>`<a class="v" href="https://youtu.be/${esc(v[0])}" target="_blank" rel="noopener">${PLAY}<span>動画を見る<small>${esc([v[1],v[2]].filter(Boolean).join(' '))}</small></span></a>`).join('')
+  +`<a class="g s" href="https://www.google.com/maps/search/?api=1&query=${s[4]},${s[5]}" target="_blank" rel="noopener">Googleマップで場所を開く</a>`
+  +(b?'<button class="g" id="bk" style="width:100%;background:none">一覧に戻る</button>':'')
+  +`<p>私有地や立入禁止の場所には入らないでください。${s[7].includes('a')?'点はおおよその位置です。':''}</p>`
+  +(s[7].includes('h')?'<p>つらい気持ちのときは、よりそいホットライン（0120-279-338、24時間・無料）へ。</p>':''));
+  if(ring)ring.remove();ring=L.circleMarker([s[4],s[5]],{radius:15,color:'#ffcf5c',weight:3,fill:false,interactive:false}).addTo(map);
+  if(fly){const z=Math.max(map.getZoom(),11),off=innerWidth<760?$('sheet').offsetHeight/2:0;map.setView(map.unproject(map.project([s[4],s[5]],z).add([0,off]),z),z,{animate:false})}
+}
+function label(){names.clearLayers();const z=map.getZoom(),b=map.getBounds();
+  if(z<10)return;const v=shown.filter(s=>b.contains([s[4],s[5]]));if(v.length>45)return;
+  const used=[];v.forEach(s=>{const p=map.latLngToContainerPoint([s[4],s[5]]),w=s[0].length*13+14;
+    if(used.some(u=>Math.abs(u.y-p.y)<17&&p.x<u.x+u.w&&u.x<p.x+w))return;used.push({x:p.x,y:p.y,w});
+    L.tooltip({permanent:true,direction:'right',offset:[pin()+2,0],className:'nm',interactive:false}).setLatLng([s[4],s[5]]).setContent(document.createTextNode(s[0]).textContent.replace(/[&<>]/g,c=>'&#'+c.charCodeAt(0)+';')).addTo(names)})}
+function filter(){const q=$('q').value.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  shown=S.filter(s=>(!on||s[3]===on)&&q.every(w=>s.k.includes(w)));
+  S.forEach(s=>{const y=shown.includes(s);if(y)s.m.addTo(map);else s.m.remove()});label();
+  if(q.length){close();rows(shown,shown.length?`${shown.length}か所`:'見つかりませんでした',shown.length?'':'別の言葉か、都道府県の名前で試してください。');}else close()}
+
+$('cats').innerHTML=Object.keys(C).map(k=>`<button data-k="${k}" aria-pressed="false" style="--c:${C[k]}"><i></i>${k}</button>`).join('');
+$('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;on=on===b.dataset.k?'':b.dataset.k;[...$('cats').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===on));filter()};
+{const sp=$('say').querySelector('span'),b=sp.querySelector('b'),f=()=>{const w=sp.offsetWidth;if(w)$('say').querySelectorAll('span').forEach(e=>e.style.setProperty('animation-delay',-11*(b.getBoundingClientRect().left-sp.getBoundingClientRect().left-16)/w+'s','important'))};f();if(document.fonts)document.fonts.ready.then(f)}
+$('say').onclick=()=>$('say').classList.toggle('stop');
+let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(filter,200)};
+$('q').onkeydown=e=>{if(e.key==='Enter')$('q').blur()};
+$('sheet').onclick=e=>{if(e.target.closest('#x'))return close();if(e.target.closest('#bk'))return back&&back();const r=e.target.closest('.r');if(r){$('q').blur();show(S[r.dataset.i],true)}};
+map.on('click',e=>{const p=map.latLngToContainerPoint(e.latlng);
+  const h=shown.map(s=>[map.latLngToContainerPoint([s[4],s[5]]).distanceTo(p),s]).filter(x=>x[0]<24).sort((a,b)=>a[0]-b[0]);
+  if(!h.length)return close();
+  back=null;const near=h.filter(x=>x[0]<h[0][0]+12).map(x=>x[1]);
+  if(near.length>8&&map.getZoom()<11){close();return map.setView(e.latlng,map.getZoom()+2)}
+  near.length===1?show(near[0]):rows(near,`この辺りの${near.length}か所`,'点が重なっています。拡大すると分かれます。')});
+map.on('zoomend',()=>{const r=pin();S.forEach(s=>s.m.setRadius(r))});
+map.on('moveend zoomend',label);
+
+Promise.all(['spots.json','base.json'].map(f=>fetch(f).then(r=>{if(!r.ok)throw r.status;return r.json()}))).then(([d,t])=>{
+  const o=t.objects.m;
+  L.geoJSON(topojson.merge(t,o.geometries.filter(g=>g.arcs)),{interactive:false,style:{stroke:false,fillColor:'#66756a',fillOpacity:1}}).addTo(map);
+  /* 元データで省かれている小島(おおよその形) */
+  L.polygon([[35.2889,139.6929],[35.2885,139.6943],[35.2872,139.6949],[35.2857,139.6953],[35.2843,139.6950],[35.2846,139.6938],[35.2860,139.6932],[35.2875,139.6926]],{interactive:false,stroke:false,fillColor:'#66756a',fillOpacity:1}).addTo(map);
+  const inner=L.geoJSON(topojson.mesh(t,o,(a,b)=>a!==b&&a.properties.p===b.properties.p),{interactive:false,style:{color:'#8a998d',weight:.8}});
+  L.geoJSON(topojson.mesh(t,o,(a,b)=>a!==b&&a.properties.p!==b.properties.p),{interactive:false,style:{color:'#d5ddd3',weight:1.2}}).addTo(map);
+  const z=()=>map.getZoom()>=8?inner.addTo(map):inner.remove();map.on('zoomend',z);z();
+  S=d;S.forEach((s,i)=>{s.i=i;s.k=(s[0]+s[1]+s[2]+s[3]).normalize('NFKC').toLowerCase();s.m=L.circleMarker([s[4],s[5]],{renderer:dots,radius:pin(),color:'#10151a',weight:1.5,fillColor:C[s[3]],fillOpacity:1,interactive:false})});
+  filter();$('wait').remove();
+}).catch(()=>{$('wait').textContent='地図を読み込めませんでした。ページを開き直してください。'});
+}</script></body></html>
