@@ -52,6 +52,7 @@ main{flex:1;position:relative;overflow:hidden}
 #sheet p{margin:4px 0 0;color:var(--dim);font-size:14px}
 #sheet p.d{margin:10px 0 2px;color:inherit;font-size:16px;line-height:1.5}
 #sheet p.d b{color:#f0c94a;font-weight:600}
+#sheet p.w b{color:#ff4b4b;font-weight:700}
 #sheet p.d small{display:block;color:var(--dim);font-size:12px}
 #x{position:sticky;float:right;top:0;width:44px;height:44px;margin:-6px -8px 0 8px;border:0;border-radius:50%;background:var(--sea);font-size:22px;line-height:1;z-index:1}
 .v{display:flex;align-items:center;gap:12px;min-height:56px;margin-top:10px;padding:8px 14px;border-radius:10px;background:#d62f2f;color:#fff;text-decoration:none;font-weight:700}
@@ -87,6 +88,7 @@ function rows(a,t,note){back=()=>rows(a,t,note);if(ring){ring.remove();ring=null
 function show(s,fly){
   const b=back;
   sheet(`<h2>${esc(s[0])}</h2><p>${sub(s)}</p>${s[8]||s[9]?`<p class="d">${s[8]?`<b>語られる噂：</b>${esc(s[8])}`:''}${s[8]&&s[9]?'<br>':''}${s[9]?`<b>${s[9][0]=='伝'?'伝わる話':'どんな場所'}：</b>${esc(s[9].slice(2))}`:''}<small>※ネット上の噂で真実かは不明です</small></p>`:''}`+s[6].map(v=>`<a class="v" href="https://youtu.be/${esc(v[0])}" target="_blank" rel="noopener">${PLAY}<span>動画を見る<small>${esc([v[1],v[2]].filter(Boolean).join(' '))}</small></span></a>`).join('')
+  +'<p class="w">動画は撮影時点の情報です。<b>現時点の状況を保証するものではありません。</b></p>'
   +`<a class="g s" href="https://www.google.com/maps/search/?api=1&query=${s[4]},${s[5]}" target="_blank" rel="noopener">Googleマップで場所を開く</a>`
   +(b?'<button class="g" id="bk" style="width:100%;background:none">一覧に戻る</button>':'')
   +`<p>私有地や立入禁止の場所には入らないでください。${s[7].includes('a')?'点はおおよその位置です。':''}</p>`
