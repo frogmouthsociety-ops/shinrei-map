@@ -64,16 +64,23 @@ main{flex:1;position:relative;overflow:hidden}
 .r i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
 .r small{display:block;color:var(--dim);font-size:13px;line-height:1.4}
 /* 種類や検索の一覧。下にスワイプで格納(.min)、上にスワイプで戻る */
-#sheet.list{--peek:calc(64px + env(safe-area-inset-bottom,0px));padding-top:0;transition:transform .25s;overscroll-behavior:contain}
+#sheet.list{--peek:calc(44px + env(safe-area-inset-bottom,0px));padding-top:0;transition:transform .25s;overscroll-behavior:contain}
 #sheet.min{transform:translateY(calc(100% - var(--peek)));overflow:hidden;touch-action:none}
-#sheet.drag{transition:none}
 #hd{position:sticky;top:0;z-index:1;display:block;width:calc(100% + 32px);height:64px;margin:0 -16px;padding:16px 16px 0;border:0;background:var(--panel);text-align:left;touch-action:none}
 #hd::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--dim)}
 #hd b{font-size:19px;line-height:40px}
-#hd svg{position:absolute;right:18px;top:24px;width:24px;height:24px;transition:transform .25s}
-#sheet.min #hd svg{transform:rotate(180deg)}
-main:has(#sheet.min) .leaflet-bottom{bottom:calc(64px + env(safe-area-inset-bottom,0px))}
-@media(min-width:760px){#sheet.list{--peek:48px}main:has(#sheet.min) .leaflet-bottom{bottom:0}#sheet{left:16px;right:auto;bottom:16px;width:380px;border-radius:14px;max-height:calc(100% - 32px)}}
+#hd svg{position:absolute;right:18px;top:24px;width:24px;height:24px}
+/* 格納中は、つまみの線がのった細い帯(24px)だけ見せる。帯の上20pxは見えないが指でつかめる */
+#hd::after{content:"";position:absolute;z-index:-1;inset:20px 0 0;border-radius:14px 14px 0 0;background:var(--panel)}
+#sheet.min:not(.drag),#sheet.min:not(.drag) #hd{background:none;box-shadow:none}
+#sheet.min:not(.drag){transition:transform .25s,background 0s .2s,box-shadow 0s .2s}
+#sheet.min:not(.drag) #hd,#sheet.min:not(.drag) #hd::before{transition:all 0s .2s}
+#sheet.min:not(.drag) #hd::before{top:29px}
+#sheet.min:not(.drag) #hd::after{bottom:-40px}
+#sheet.min:not(.drag) :is(#hd b,#hd svg,#ls){visibility:hidden;transition:visibility 0s .2s}
+#sheet.drag{transition:none}
+main:has(#sheet.min) .leaflet-bottom{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+@media(min-width:760px){#sheet.list{--peek:28px}main:has(#sheet.min) .leaflet-bottom{bottom:0}#sheet{left:16px;right:auto;bottom:16px;width:380px;border-radius:14px;max-height:calc(100% - 32px)}}
 </style>
 <main><div id="map"></div><div id="wait" role="status">地図を読み込んでいます…</div><section id="sheet" aria-live="polite" hidden></section></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -98,7 +105,7 @@ function close(){back=null;unring();if(!base)$('sheet').hidden=true;else if($('h
 const item=s=>`<button class="r" data-i="${s.i}" style="--c:${C[s[3]]}"><i></i><span>${esc(s[0])}<small>${sub(s)}</small></span></button>`;
 function fold(m){$('sheet').classList.toggle('min',m);$('hd').setAttribute('aria-expanded',!m);$('ls').inert=m}
 function list(m){unring();back=()=>list(false);
-  sheet(`<button id="hd"><b>${esc(base.t)}</b><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 9l7 7 7-7"/></svg></button><div id="ls">${base.a.length?base.a.map(item).join(''):'<p>別の言葉か、都道府県の名前で試してください。</p>'}</div>`,true);
+  sheet(`<button id="hd" aria-label="${esc(base.t)}の一覧"><b>${esc(base.t)}</b><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 9l7 7 7-7"/></svg></button><div id="ls">${base.a.length?base.a.map(item).join(''):'<p>別の言葉か、都道府県の名前で試してください。</p>'}</div>`,true);
   $('sheet').scrollTop=top0;fold(m)}
 function rows(a,t,note){back=()=>rows(a,t,note);unring();
   sheet(`<h2>${esc(t)}</h2>${note?`<p>${esc(note)}</p>`:''}`+a.slice(0,60).map(item).join('')+(a.length>60?`<p>ほか${a.length-60}か所。地図を拡大するか、言葉を足すと絞れます。</p>`:''))}
@@ -132,7 +139,7 @@ $('say').onclick=()=>$('say').classList.toggle('stop');
 let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(filter,200)};
 $('q').onkeydown=e=>{if(e.key==='Enter')$('q').blur()};
 $('sheet').onclick=e=>{if(e.target.closest('#x'))return close();if(e.target.closest('#hd'))return fold(!$('sheet').classList.contains('min'));if(e.target.closest('#bk'))return back&&back();const r=e.target.closest('.r');if(r){if($('hd'))top0=$('sheet').scrollTop;$('q').blur();show(S[r.dataset.i],true)}};
-{let y0=null,d=0,t0=0,sh=$('sheet');const peek=()=>sh.offsetHeight-parseFloat(getComputedStyle($('hd')).height);
+{let y0=null,d=0,t0=0,sh=$('sheet');const peek=()=>sh.offsetHeight-44;
 sh.addEventListener('touchstart',e=>{y0=null;d=0;if(!$('hd')||e.touches.length>1)return;
   if(sh.classList.contains('min')||sh.scrollTop<=0||e.target.closest('#hd')){y0=e.touches[0].clientY;t0=e.timeStamp}},{passive:true});
 sh.addEventListener('touchmove',e=>{if(y0===null)return;const m=sh.classList.contains('min'),v=e.touches[0].clientY-y0;
