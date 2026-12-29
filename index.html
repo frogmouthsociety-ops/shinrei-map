@@ -102,11 +102,12 @@ function label(){names.clearLayers();const z=map.getZoom(),b=map.getBounds();
     if(used.some(u=>Math.abs(u.y-p.y)<17&&p.x<u.x+u.w&&u.x<p.x+w))return;used.push({x:p.x,y:p.y,w});
     L.tooltip({permanent:true,direction:'right',offset:[pin()+2,0],className:'nm',interactive:false}).setLatLng([s[4],s[5]]).setContent(document.createTextNode(s[0]).textContent.replace(/[&<>]/g,c=>'&#'+c.charCodeAt(0)+';')).addTo(names)})}
 function filter(){const q=$('q').value.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
-  shown=S.filter(s=>(!on||s[3]===on)&&q.every(w=>s.k.includes(w)));
+  const m=S.filter(s=>q.every(w=>s.k.includes(w)));shown=on?m.filter(s=>s[3]===on):m;
+  [...$('cats').children].forEach(x=>x.lastChild.textContent=`${x.dataset.k}(${m.filter(s=>s[3]===x.dataset.k).length})`); /* 種類ごとの件数。検索中はその中の件数 */
   S.forEach(s=>{const y=shown.includes(s);if(y)s.m.addTo(map);else s.m.remove()});label();
   if(q.length){close();rows(shown,shown.length?`${shown.length}か所`:'見つかりませんでした',shown.length?'':'別の言葉か、都道府県の名前で試してください。');}else close()}
 
-$('cats').innerHTML=Object.keys(C).map(k=>`<button data-k="${k}" aria-pressed="false" style="--c:${C[k]}"><i></i>${k}</button>`).join('');
+$('cats').innerHTML=Object.keys(C).map(k=>`<button data-k="${k}" aria-pressed="false" style="--c:${C[k]}"><i></i><span>${k}</span></button>`).join('');
 $('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;on=on===b.dataset.k?'':b.dataset.k;[...$('cats').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===on));filter()};
 {const sp=$('say').querySelector('span'),b=sp.querySelector('b'),f=()=>{const w=sp.offsetWidth;if(w)$('say').querySelectorAll('span').forEach(e=>e.style.setProperty('animation-delay',-11*(b.getBoundingClientRect().left-sp.getBoundingClientRect().left-16)/w+'s','important'))};f();if(document.fonts)document.fonts.ready.then(f)}
 $('say').onclick=()=>$('say').classList.toggle('stop');
