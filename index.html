@@ -63,7 +63,17 @@ main{flex:1;position:relative;overflow:hidden}
 .r{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}
 .r i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
 .r small{display:block;color:var(--dim);font-size:13px;line-height:1.4}
-@media(min-width:760px){#sheet{left:16px;right:auto;bottom:16px;width:380px;border-radius:14px;max-height:calc(100% - 32px)}}
+/* 種類や検索の一覧。下にスワイプで格納(.min)、上にスワイプで戻る */
+#sheet.list{--peek:calc(64px + env(safe-area-inset-bottom,0px));padding-top:0;transition:transform .25s;overscroll-behavior:contain}
+#sheet.min{transform:translateY(calc(100% - var(--peek)));overflow:hidden;touch-action:none}
+#sheet.drag{transition:none}
+#hd{position:sticky;top:0;z-index:1;display:block;width:calc(100% + 32px);height:64px;margin:0 -16px;padding:16px 16px 0;border:0;background:var(--panel);text-align:left;touch-action:none}
+#hd::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--dim)}
+#hd b{font-size:19px;line-height:40px}
+#hd svg{position:absolute;right:18px;top:24px;width:24px;height:24px;transition:transform .25s}
+#sheet.min #hd svg{transform:rotate(180deg)}
+main:has(#sheet.min) .leaflet-bottom{bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+@media(min-width:760px){#sheet.list{--peek:48px}main:has(#sheet.min) .leaflet-bottom{bottom:0}#sheet{left:16px;right:auto;bottom:16px;width:380px;border-radius:14px;max-height:calc(100% - 32px)}}
 </style>
 <main><div id="map"></div><div id="wait" role="status">地図を読み込んでいます…</div><section id="sheet" aria-live="polite" hidden></section></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -72,7 +82,8 @@ main{flex:1;position:relative;overflow:hidden}
 const C={'峠・トンネル・道':'#b77be0','神社・寺・慰霊':'#ff9d3c','水辺':'#4db5f5','公園':'#86c95c','山・その他':'#c3c8c6','橋':'#3fd0bd','廃墟':'#ff6b62','城跡・史跡':'#c99a82'};
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#fff"/><path d="M9.5 7v10l8-5z" fill="#d62f2f"/></svg>';
-let S=[],shown=[],on='',back=null,ring=null;
+let S=[],shown=[],on='',back=null,ring=null,base=null,top0=0; /* base:いま選んでいる種類や検索の一覧 */
+const P='北海道青森岩手宮城秋田山形福島茨城栃木群馬埼玉千葉東京神奈川新潟富山石川福井山梨長野岐阜静岡愛知三重滋賀京都大阪兵庫奈良和歌山鳥取島根岡山広島山口徳島香川愛媛高知福岡佐賀長崎熊本大分宮崎鹿児島沖縄',no=s=>P.indexOf(s[1].slice(0,2));
 const map=L.map('map',{zoomControl:false,preferCanvas:true,minZoom:4,maxZoom:15,zoomSnap:.5,maxBounds:[[20,118],[50,158]]});
 L.control.zoom({position:'topright',zoomInTitle:'拡大',zoomOutTitle:'縮小'}).addTo(map);
 map.attributionControl.setPrefix('').addAttribution('国土数値情報（行政区域データ）を加工');
@@ -81,10 +92,16 @@ const names=L.layerGroup().addTo(map),dots=L.canvas({padding:.3});
 const pin=()=>Math.max(3.5,Math.min(9,map.getZoom()-1.5));
 const sub=s=>esc(s[1]+s[2])+'・'+esc(s[3]);
 
-function sheet(h){$('sheet').innerHTML='<button id="x" aria-label="閉じる">×</button>'+h;$('sheet').hidden=false;$('sheet').scrollTop=0}
-function close(){$('sheet').hidden=true;back=null;if(ring){ring.remove();ring=null}}
-function rows(a,t,note){back=()=>rows(a,t,note);if(ring){ring.remove();ring=null}
-  sheet(`<h2>${esc(t)}</h2>${note?`<p>${esc(note)}</p>`:''}`+a.slice(0,60).map(s=>`<button class="r" data-i="${s.i}" style="--c:${C[s[3]]}"><i></i><span>${esc(s[0])}<small>${sub(s)}</small></span></button>`).join('')+(a.length>60?`<p>ほか${a.length-60}か所。地図を拡大するか、言葉を足すと絞れます。</p>`:''))}
+function sheet(h,l){$('sheet').className=l?'list':'';$('sheet').innerHTML=(l?'':'<button id="x" aria-label="閉じる">×</button>')+h;$('sheet').hidden=false;$('sheet').scrollTop=0}
+function unring(){if(ring){ring.remove();ring=null}}
+function close(){back=null;unring();if(!base)$('sheet').hidden=true;else if($('hd'))fold(true);else list(true)}
+const item=s=>`<button class="r" data-i="${s.i}" style="--c:${C[s[3]]}"><i></i><span>${esc(s[0])}<small>${sub(s)}</small></span></button>`;
+function fold(m){$('sheet').classList.toggle('min',m);$('hd').setAttribute('aria-expanded',!m);$('ls').inert=m}
+function list(m){unring();back=()=>list(false);
+  sheet(`<button id="hd"><b>${esc(base.t)}</b><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 9l7 7 7-7"/></svg></button><div id="ls">${base.a.length?base.a.map(item).join(''):'<p>別の言葉か、都道府県の名前で試してください。</p>'}</div>`,true);
+  $('sheet').scrollTop=top0;fold(m)}
+function rows(a,t,note){back=()=>rows(a,t,note);unring();
+  sheet(`<h2>${esc(t)}</h2>${note?`<p>${esc(note)}</p>`:''}`+a.slice(0,60).map(item).join('')+(a.length>60?`<p>ほか${a.length-60}か所。地図を拡大するか、言葉を足すと絞れます。</p>`:''))}
 function show(s,fly){
   const b=back;
   sheet(`<h2>${esc(s[0])}</h2><p>${sub(s)}</p>${s[8]||s[9]?`<p class="d">${s[8]?`<b>語られる噂：</b>${esc(s[8])}`:''}${s[8]&&s[9]?'<br>':''}${s[9]?`<b>${s[9][0]=='伝'?'伝わる話':'どんな場所'}：</b>${esc(s[9].slice(2))}`:''}<small>※ネット上の噂で真実かは不明です</small></p>`:''}`+s[6].map(v=>`<a class="v" href="https://youtu.be/${esc(v[0])}" target="_blank" rel="noopener">${PLAY}<span>動画を見る<small>${esc([v[1],v[2]].filter(Boolean).join(' '))}</small></span></a>`).join('')
@@ -105,7 +122,8 @@ function filter(){const q=$('q').value.normalize('NFKC').toLowerCase().trim().sp
   const m=S.filter(s=>q.every(w=>s.k.includes(w)));shown=on?m.filter(s=>s[3]===on):m;
   [...$('cats').children].forEach(x=>x.lastChild.textContent=`${x.dataset.k}(${m.filter(s=>s[3]===x.dataset.k).length})`); /* 種類ごとの件数。検索中はその中の件数 */
   S.forEach(s=>{const y=shown.includes(s);if(y)s.m.addTo(map);else s.m.remove()});label();
-  if(q.length){close();rows(shown,shown.length?`${shown.length}か所`:'見つかりませんでした',shown.length?'':'別の言葉か、都道府県の名前で試してください。');}else close()}
+  top0=0;base=on||q.length?{a:[...shown].sort((a,b)=>no(a)-no(b)),t:!shown.length?'見つかりませんでした':on?`${on}(${shown.length})`:`${shown.length}か所`}:null; /* 一覧は北から都道府県の順 */
+  if(base)list(false);else close()}
 
 $('cats').innerHTML=Object.keys(C).map(k=>`<button data-k="${k}" aria-pressed="false" style="--c:${C[k]}"><i></i><span>${k}</span></button>`).join('');
 $('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;on=on===b.dataset.k?'':b.dataset.k;[...$('cats').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===on));filter()};
@@ -113,7 +131,17 @@ $('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;on=on===b.
 $('say').onclick=()=>$('say').classList.toggle('stop');
 let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(filter,200)};
 $('q').onkeydown=e=>{if(e.key==='Enter')$('q').blur()};
-$('sheet').onclick=e=>{if(e.target.closest('#x'))return close();if(e.target.closest('#bk'))return back&&back();const r=e.target.closest('.r');if(r){$('q').blur();show(S[r.dataset.i],true)}};
+$('sheet').onclick=e=>{if(e.target.closest('#x'))return close();if(e.target.closest('#hd'))return fold(!$('sheet').classList.contains('min'));if(e.target.closest('#bk'))return back&&back();const r=e.target.closest('.r');if(r){if($('hd'))top0=$('sheet').scrollTop;$('q').blur();show(S[r.dataset.i],true)}};
+{let y0=null,d=0,t0=0,sh=$('sheet');const peek=()=>sh.offsetHeight-parseFloat(getComputedStyle($('hd')).height);
+sh.addEventListener('touchstart',e=>{y0=null;d=0;if(!$('hd')||e.touches.length>1)return;
+  if(sh.classList.contains('min')||sh.scrollTop<=0||e.target.closest('#hd')){y0=e.touches[0].clientY;t0=e.timeStamp}},{passive:true});
+sh.addEventListener('touchmove',e=>{if(y0===null)return;const m=sh.classList.contains('min'),v=e.touches[0].clientY-y0;
+  if(!d&&(m?v>=0:v<=0)){if(!m&&v<0&&!e.target.closest('#hd'))y0=null;return} /* 開いた一覧を上へ動かすのは普通のスクロール */
+  if(Math.abs(v)<4&&!d)return;if(e.cancelable)e.preventDefault();d=v;sh.classList.add('drag');
+  const h=peek();sh.style.transform=`translateY(${Math.max(0,Math.min(h,(m?h:0)+v))}px)`},{passive:false});
+const end=e=>{if(y0===null)return;y0=null;const m=sh.classList.contains('min');sh.classList.remove('drag');void sh.offsetHeight;sh.style.transform='';
+  if(!d||!$('hd'))return;const go=e.type==='touchend'&&(Math.abs(d)>60||Math.abs(d)/(e.timeStamp-t0)>.4&&Math.abs(d)>15)&&(m?d<0:d>0);if(go)fold(!m)};
+sh.addEventListener('touchend',end);sh.addEventListener('touchcancel',end)}
 map.on('click',e=>{const p=map.latLngToContainerPoint(e.latlng);
   const h=shown.map(s=>[map.latLngToContainerPoint([s[4],s[5]]).distanceTo(p),s]).filter(x=>x[0]<24).sort((a,b)=>a[0]-b[0]);
   if(!h.length)return close();
