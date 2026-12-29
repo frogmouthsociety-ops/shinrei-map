@@ -25,6 +25,7 @@ h1{margin:0 0 8px;font-size:clamp(15px,4.3vw,19px);white-space:nowrap;line-heigh
 #cats{display:flex;gap:6px;overflow-x:auto;margin:8px -16px 0;padding:0 16px 2px;scrollbar-width:none}
 #cats button{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:22px;background:none;font-size:14px;display:flex;align-items:center;gap:7px}
 #cats i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+#cats b{font-weight:700;font-variant-numeric:tabular-nums}
 #cats button[aria-pressed=true]{background:var(--ink);color:#14191c;border-color:var(--ink)}
 #say{display:block;width:calc(100% + 32px);margin:8px -16px -8px;padding:3px 0;border:0;border-top:1px solid var(--line);background:var(--sea);color:var(--lamp);font-size:10px;line-height:1.5;text-align:left;overflow:hidden;white-space:nowrap}
 #say span{display:inline-block;padding-right:5em;animation:run 11s linear infinite!important} /* 動きを減らす設定でも流す(持ち主の希望)。押すと止まる */
@@ -102,11 +103,12 @@ function label(){names.clearLayers();const z=map.getZoom(),b=map.getBounds();
     if(used.some(u=>Math.abs(u.y-p.y)<17&&p.x<u.x+u.w&&u.x<p.x+w))return;used.push({x:p.x,y:p.y,w});
     L.tooltip({permanent:true,direction:'right',offset:[pin()+2,0],className:'nm',interactive:false}).setLatLng([s[4],s[5]]).setContent(document.createTextNode(s[0]).textContent.replace(/[&<>]/g,c=>'&#'+c.charCodeAt(0)+';')).addTo(names)})}
 function filter(){const q=$('q').value.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
-  shown=S.filter(s=>(!on||s[3]===on)&&q.every(w=>s.k.includes(w)));
+  const m=S.filter(s=>q.every(w=>s.k.includes(w)));shown=on?m.filter(s=>s[3]===on):m;
+  [...$('cats').children].forEach(x=>x.lastChild.textContent=m.filter(s=>s[3]===x.dataset.k).length); /* 種類ごとの件数。検索中はその中の件数 */
   S.forEach(s=>{const y=shown.includes(s);if(y)s.m.addTo(map);else s.m.remove()});label();
   if(q.length){close();rows(shown,shown.length?`${shown.length}か所`:'見つかりませんでした',shown.length?'':'別の言葉か、都道府県の名前で試してください。');}else close()}
 
-$('cats').innerHTML=Object.keys(C).map(k=>`<button data-k="${k}" aria-pressed="false" style="--c:${C[k]}"><i></i>${k}</button>`).join('');
+$('cats').innerHTML=Object.keys(C).map(k=>`<button data-k="${k}" aria-pressed="false" style="--c:${C[k]}"><i></i>${k}<b></b></button>`).join('');
 $('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;on=on===b.dataset.k?'':b.dataset.k;[...$('cats').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===on));filter()};
 {const sp=$('say').querySelector('span'),b=sp.querySelector('b'),f=()=>{const w=sp.offsetWidth;if(w)$('say').querySelectorAll('span').forEach(e=>e.style.setProperty('animation-delay',-11*(b.getBoundingClientRect().left-sp.getBoundingClientRect().left-16)/w+'s','important'))};f();if(document.fonts)document.fonts.ready.then(f)}
 $('say').onclick=()=>$('say').classList.toggle('stop');
