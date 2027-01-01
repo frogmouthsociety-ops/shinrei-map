@@ -169,4 +169,7 @@ Promise.all(['spots.json','base.json'].map(f=>fetch(f).then(r=>{if(!r.ok)throw r
   S=d;S.forEach((s,i)=>{s.i=i;s.k=(s[0]+s[1]+s[2]+s[3]).normalize('NFKC').toLowerCase();s.m=L.circleMarker([s[4],s[5]],{renderer:dots,radius:pin(),color:'#10151a',weight:1.5,fillColor:C[s[3]],fillOpacity:1,interactive:false})});
   filter();$('wait').remove();
 }).catch(()=>{$('wait').textContent='地図を読み込めませんでした。ページを開き直してください。'});
-}</script></body></html>
+}</script>
+<!-- 閲覧数を数える(GoatCounter)。自分の端末を数えないときは URL の末尾に #toggle-goatcounter -->
+<script data-goatcounter="https://gamaguchiyotaka.goatcounter.com/count" data-goatcounter-settings='{"path":"/shinrei-map/"}' async src="https://gc.zgo.at/count.js"></script>
+</body></html>
